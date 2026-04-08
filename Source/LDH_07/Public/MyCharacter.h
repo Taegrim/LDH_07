@@ -28,23 +28,26 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	UCameraComponent* CameraComp;
 	
+	// 변수
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Movement")
+	float GroundSpeed;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
+	float Acceleration;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
+	float Friction;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Movement")
+	float MaxSpeed;
+	
 	// 입력 바인딩 함수
 	UFUNCTION()
 	void Move(const FInputActionValue& Value);
 	UFUNCTION()
 	void Look(const FInputActionValue& Value);
-	UFUNCTION()
-	void StartJump(const FInputActionValue& Value);
-	UFUNCTION()
-	void EndJump(const FInputActionValue& Value);
-	UFUNCTION()
-	void StartSprint(const FInputActionValue& Value);
-	UFUNCTION()
-	void EndSprint(const FInputActionValue& Value);
 	
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	
 private:
-	float MoveSpeed;
+	FVector Velocity;
 	float RotateSpeed;
 };

@@ -15,25 +15,31 @@ AMyCharacter::AMyCharacter()
 	
 	// 스켈레탈 메시
 	SkeletalMeshComp = CreateDefaultSubobject<USkeletalMeshComponent>("Skeletal Mesh");
-	SkeletalMeshComp->SetupAttachment(CapsuleComp);
 	SkeletalMeshComp->SetSimulatePhysics(false);
+	SkeletalMeshComp->SetupAttachment(CapsuleComp);
 	
 	// 스프링암
 	SpringArm = CreateDefaultSubobject<USpringArmComponent>("Spring Arm");
-	SpringArm->SetupAttachment(CapsuleComp);
 	SpringArm->TargetArmLength = 300.f;
 	SpringArm->bUsePawnControlRotation = false;
+	SpringArm->SetupAttachment(CapsuleComp);
 	
 	// 카메라
 	CameraComp = CreateDefaultSubobject<UCameraComponent>("Camera");
-	CameraComp->SetupAttachment(SpringArm);
 	CameraComp->bUsePawnControlRotation = false;
+	CameraComp->SetupAttachment(SpringArm);
 	
 	
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 	
-	MoveSpeed = 600.f;
+	Velocity = FVector::ZeroVector;
 	RotateSpeed = 2.f;
+	GroundSpeed = 0.f;
+	
+	// 리플렉션 변수 초기화
+	Acceleration = 2000.f;
+	Friction = 10.f;
+	MaxSpeed = 600.f;
 }
 
 void AMyCharacter::Move(const FInputActionValue& Value)
@@ -41,22 +47,17 @@ void AMyCharacter::Move(const FInputActionValue& Value)
 	if (!Controller) return;
 	
 	const FVector2D MoveInput = Value.Get<FVector2D>();
-	float DeltaTime = GetWorld()->GetDeltaSeconds();
+	float DeltaSeconds = GetWorld()->GetDeltaSeconds();
 	
-	if (!FMath::IsNearlyZero(MoveInput.X))
-	{
-		FVector Direction = SpringArm->GetForwardVector().GetSafeNormal2D();
-		FVector Offset = Direction * DeltaTime * MoveSpeed * MoveInput.X;
-		
-		AddActorWorldOffset(Offset);
-	}
-	if (!FMath::IsNearlyZero(MoveInput.Y))
-	{
-		FVector Direction = SpringArm->GetRightVector().GetSafeNormal2D();
-		FVector Offset = Direction * DeltaTime * MoveSpeed * MoveInput.Y;
-		
-		AddActorWorldOffset(Offset);
-	}
+	// 카메라 기준으로 forward, right 구하기
+	FVector Forward = SpringArm->GetForwardVector().GetSafeNormal2D();
+	FVector Right = SpringArm->GetRightVector().GetSafeNormal2D();
+	
+	// Input을 곱해서 방향 구하기 
+	FVector Direction = (Forward * MoveInput.X) + (Right * MoveInput.Y);
+
+	// 현재 속도에 이동하려는 방향으로 값 더해주기
+	Velocity += Direction * Acceleration * DeltaSeconds;
 }
 
 void AMyCharacter::Look(const FInputActionValue& Value)
@@ -88,20 +89,18 @@ void AMyCharacter::Look(const FInputActionValue& Value)
 	}
 }
 
-void AMyCharacter::StartJump(const FInputActionValue& Value)
+void AMyCharacter::Tick(float DeltaSeconds)
 {
-}
-
-void AMyCharacter::EndJump(const FInputActionValue& Value)
-{
-}
-
-void AMyCharacter::StartSprint(const FInputActionValue& Value)
-{
-}
-
-void AMyCharacter::EndSprint(const FInputActionValue& Value)
-{
+	Super::Tick(DeltaSeconds);
+	
+	Velocity = FMath::VInterpTo(Velocity, FVector::ZeroVector, DeltaSeconds, Friction);
+	Velocity = Velocity.GetClampedToMaxSize(MaxSpeed);
+	
+	// z값 제외한 XY 속도 구하기, 애니메이션 용
+	GroundSpeed = Velocity.Size2D();
+	
+	FVector Offset = Velocity * DeltaSeconds;
+	AddActorWorldOffset(Offset, true);
 }
 
 void AMyCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -124,20 +123,6 @@ void AMyCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 	{
 		EnhancedInput->BindAction(PlayerController->LookAction, ETriggerEvent::Triggered, 
 			this, &AMyCharacter::Look);
-	}
-	if (PlayerController->JumpAction)
-	{
-		EnhancedInput->BindAction(PlayerController->JumpAction, ETriggerEvent::Triggered, 
-			this, &AMyCharacter::StartJump);
-		EnhancedInput->BindAction(PlayerController->JumpAction, ETriggerEvent::Completed, 
-			this, &AMyCharacter::EndJump);
-	}
-	if (PlayerController->SprintAction)
-	{
-		EnhancedInput->BindAction(PlayerController->SprintAction, ETriggerEvent::Triggered, 
-		this, &AMyCharacter::StartSprint);
-		EnhancedInput->BindAction(PlayerController->SprintAction, ETriggerEvent::Completed, 
-			this, &AMyCharacter::EndSprint);
 	}
 	
 }
